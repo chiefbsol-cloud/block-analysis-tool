@@ -8,6 +8,8 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 # Crafted by @chieb_sol vibecoding with @grok
 # Script to measure Bitcoin block propagation delays and send a Telegram summary - v2 with corrections to error handling, block delays and average calcs
 # Designed for Bitcoin Knots on Umbrel (Docker)
+# 14 Dec 2026: lists slow blocks with pool name, labels those whose miner stamp matches the moment the
+#              previous header reached this node (old-stamp), and keeps a running list in slow_blocks.log
 # Outputs Propagation.log (CSV), Propagation.json (JSON), Debug.log (text)
 # Sends a preformatted Telegram message with summary, highlights, and stats
 # Dependencies: jq, curl, bc, awk, get_miner.sh
@@ -35,6 +37,9 @@ ATTACH_PROPAGATION_LOG="NO"  # Attach Propagation log in CSV format to telegram 
 ATTACH_PROPAGATION_JSON="NO" # Attach Propagation log in JOSON format to telegram (YES/NO
 ATTACH_DEBUG_LOG="NO"        # Attach Debug log to telegram (YES/NO)
 RECYCLE_LOGS_HOURS=336
+SLOW_SECS=60                          # header delay (s) at or above this is listed as slow
+STAMP_MATCH_SECS=2                    # miner stamp this close to the previous header's arrival = old-stamp
+SLOW_LOG="$LOG_DIR/slow_blocks.log"   # running list, never deleted or recycled by this script
 TIMESTAMP=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
 check_dependencies() {
@@ -244,6 +249,10 @@ cat << EOF > "$LOG_DIR/Debug.log"
 EOF
 chmod 644 "$LOG_DIR/Debug.log"
 
+SLOW_LINES=()
+OLD_STAMP_BLOCKS=()
+[ -f "$SLOW_LOG" ] || echo "block stamp_utc seen_utc delay_s stamp_minus_prev_seen_s label pool" > "$SLOW_LOG"
+
 for block in $(seq $START_BLOCK $END_BLOCK); do
 HEADER_LINE=$(grep "Saw new\( cmpctblock\)\? header.*height=$block" "$TEMP_LOG" | tail -1) || true
 if [ -n "$HEADER_LINE" ]; then
@@ -350,6 +359,7 @@ echo "Block $block: HEADER_TIME=$HEADER_TIME, VALIDATION_TIME=$VALIDATION_TIME, 
     fi
 
     MINER_NAME="Unknown"
+    MINER_NAME_CSV="Unknown"
     MINER_OUTPUT=$("$MINER_SCRIPT" "$block" 2>> "$LOG_DIR/Debug.log")
     if [ $? -eq 0 ] && [ -n "$MINER_OUTPUT" ]; then
         MINER_NAME=$(echo "$MINER_OUTPUT" | grep "Miner/contact_info:" | cut -d':' -f2- | sed 's/^[[:space:]]*//;s/[[:space:]]*$//;s/[^a-zA-Z0-9._-]/_/g')
@@ -361,6 +371,26 @@ echo "Block $block: HEADER_TIME=$HEADER_TIME, VALIDATION_TIME=$VALIDATION_TIME, 
         fi
     else
         echo "Block $block: Failed to fetch miner name from get_miner.sh" >> "$LOG_DIR/Debug.log"
+    fi
+
+    # Slow block: compare its miner stamp with when the previous header reached this node
+    if [[ "$MINED_TO_HEADER_DELAY" =~ ^[0-9]+$ ]] && [ "$MINED_TO_HEADER_DELAY" -ge "$SLOW_SECS" ]; then
+        SLOW_LABEL="check"
+        STAMP_OFFSET="N/A"
+        PREV_LINE=$(grep "Saw new header.*height=$((block - 1))" "$TEMP_LOG" | tail -1) || true
+        PREV_SEEN=$(echo "$PREV_LINE" | awk '{print $2}' | cut -d'.' -f1)
+        PREV_SEEN="${PREV_SEEN%Z}Z"
+        if [[ "$PREV_SEEN" =~ $ISO8601_REGEX ]]; then
+            STAMP_OFFSET=$(( $(date -u -d "$MINED_TIME" +%s) - $(date -u -d "$PREV_SEEN" +%s) ))
+            if [ "${STAMP_OFFSET#-}" -le "$STAMP_MATCH_SECS" ]; then
+                SLOW_LABEL="old-stamp"
+                OLD_STAMP_BLOCKS+=("$block")
+            fi
+        fi
+        SLOW_LINES+=("$block ${MINED_TO_HEADER_DELAY}s $MINER_NAME $SLOW_LABEL")
+        if ! grep -q "^$block " "$SLOW_LOG"; then
+            echo "$block $MINED_TIME $HEADER_TIME $MINED_TO_HEADER_DELAY $STAMP_OFFSET $SLOW_LABEL $MINER_NAME" >> "$SLOW_LOG"
+        fi
     fi
 
     echo "$block $MINED_TIME $EXTERNAL_MINED_TIME $HEADER_TIME $VALIDATION_TIME $MINED_TO_HEADER_DELAY $MINED_TO_VALIDATION_DELAY $COMPACT_FLAG $MINER_NAME_CSV" >> "$LOG_DIR/Propagation.log"
@@ -581,6 +611,22 @@ fi
 
 echo "[$TIMESTAMP] Delay counts: LT2=$DELAY_LT2, LE1=$DELAY_LE1, LE6=$DELAY_LE6, LE10=$DELAY_LE10, LE15=$DELAY_LE15, LE20=$DELAY_LE20, GE21=$DELAY_GE21, Excluded=$EXCLUDED_BLOCKS" >>"$ERROR_LOG"
 
+# Second average without old-stamp blocks, and the slow block list
+AVG_EXCL_LINE=""
+if [ "${#OLD_STAMP_BLOCKS[@]}" -gt 0 ]; then
+  SKIP_JSON=$(printf '%s\n' "${OLD_STAMP_BLOCKS[@]}" | jq -s -c '.')
+  AVG_EXCL=$(jq -r --argjson skip "$SKIP_JSON" '[.blocks[] | select(.block as $b | $skip | index($b) | not) | .mined_to_header_delay_s | select(type == "number" and . >= 0)] | if length > 0 then (add / length * 10 | round / 10) else "N/A" end' "$LOG_DIR/Propagation.json" 2>>"$ERROR_LOG" || echo "N/A")
+  AVG_EXCL_LINE=$'\n'"⏱ Excl. old stamps: ${AVG_EXCL}s"
+fi
+
+SLOW_SECTION=""
+if [ "${#SLOW_LINES[@]}" -gt 0 ]; then
+  SLOW_SECTION=$'\n'"──────────────"$'\n'"⚠️ Slow blocks (≥${SLOW_SECS}s)"$'\n'"$(printf '%s\n' "${SLOW_LINES[@]:0:10}")"
+  if [ "${#SLOW_LINES[@]}" -gt 10 ]; then
+    SLOW_SECTION+=$'\n'"$(( ${#SLOW_LINES[@]} - 10 )) more in slow_blocks.log"
+  fi
+fi
+
 # Telegram summary message
 TIME_NOW=$(date -u +"%H:%M:%S UTC")
 DATE_NOW=$(date -u +"%a %b %d %Y")
@@ -600,7 +646,7 @@ SUMMARY_MESSAGE=$(cat <<EOF
 $BLOCK_RANGE_ESC
 \`\`\`
 #️⃣ Blocks Analysed:  $TOTAL_BLOCKS
-⏱ Avg Header Delay: ${AVG_HEADER_DELAY:-N/A}s
+⏱ Avg Header Delay: ${AVG_HEADER_DELAY:-N/A}s$AVG_EXCL_LINE
 🧮 Avg Validation:  ${AVG_VALIDATION_DELAY:-N/A}s
 🧩 Compact Blocks:  $COMPACT_COUNT
 🏗 Top Miner 1: ${MINER_1_ESC:-Unknown}
@@ -621,7 +667,7 @@ $MINER_3_LINE
 🏃 7-10s:          ${DELAY_LE10:-0}
 🚶 11-15s:         ${DELAY_LE15:-0}
 🐢 16-20s:         ${DELAY_LE20:-0}
-🐌 ≥21s:           ${DELAY_GE21:-0}
+🐌 ≥21s:           ${DELAY_GE21:-0}$SLOW_SECTION
 \`\`\`
 🕒 Time: $TIME_NOW
 📅 Date: $DATE_NOW
