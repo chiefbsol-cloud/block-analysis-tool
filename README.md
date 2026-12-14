@@ -16,6 +16,22 @@ This script has been tested on a DIY Raspberry Pi 5 (8GB) running Umbrel, ensuri
 
 **Disclaimer**: Use this script at your own risk. The authors assume no liability for any issues arising from its use. Ensure you understand the script’s functionality and test it thoroughly before deployment.
 
+Block delay script: what's new in v4
+
+Sometimes my report shows a block arriving minutes late. The script measures delay as the time my node saw the block minus the time the miner stamped on it, so an old stamp can look like a slow network.
+
+For example, block 980086 showed 404s on 14 December. My node log suggests it wasn't behind, and the stamp matched the exact second the previous block reached my node.
+
+This update:
+
+Lists blocks delayed 60s or more, with the pool
+Tags each as "old-stamp" (stamped within 2s of the previous block arriving) or "check"
+Adds a second average without the old-stamp blocks
+Keeps a running list in slow_blocks.log
+Stops a failed pool lookup reusing the previous pool's name
+
+My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
 ---
 
 ## ✨ Features
