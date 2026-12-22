@@ -1,5 +1,6 @@
 # block-analysis-tool
 A tool for analysing Bitcoin block propagation delays and miner information. Overview of findings are sent to Telegram with detailed CSV and JSON available. 
+- **Current version (22 Dec 2026): block_delayv6.sh with get_minerv6.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v6" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
 - block_delayv4.sh and get_minerv3.sh are now compatible with Bitcoin Knots v28-1.4. The v4 & 3 are not backwards compatible with previous versions of Bitcoin Knots.
 For previous versions of Bitcoin Knots use block_delayv2.sh and get_miner.sh.
 # Block Analysis Tool 📊
@@ -31,6 +32,46 @@ Keeps a running list in slow_blocks.log
 Stops a failed pool lookup reusing the previous pool's name
 
 My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
+## Block delay script: what's new in v6 (22 Dec 2026)
+
+Files: `block_delayv6.sh` and `get_minerv6.sh`. Keep both in the same folder (your home folder in the steps below). The v6 script calls get_minerv6.sh to name the pool. The Installation steps further down were written for v2, so for v6 use the setup steps in this section.
+
+What changed since v4:
+
+- Defaults to Bitcoin Core in Umbrel's Bitcoin Node app: container `bitcoin_app_1`, RPC port `8332`. For Bitcoin Knots on Umbrel set `BITCOIN_CONTAINER=bitcoin-knots_app_1` and `RPC_PORT=9332` (near the top of both scripts, or as environment variables).
+- New Telegram card with four parts: WHAT WAS COVERED, HOW FAST, HOW THEY ARRIVED (compact blocks and top pools, with counts) and DELAY BANDS, followed by the list of slow blocks.
+- Blocks with no arrival time are counted separately instead of being mixed into the averages. A block has an arrival time only if the node first learned its header after the node finished its initial block download. In the compact column such blocks show N/A.
+- A "slow to connect" list: blocks whose header arrived but which became the chain tip 10 s or more later. A running list is kept in `stalls.log`.
+- Slow blocks (60 s or more) also get a near-stamp label (miner stamp up to 20 s after the previous header arrived), and there is an average that leaves the slow blocks out.
+- Pool names come from the list mempool.space maintains (`pools-v2.json`). get_minerv6.sh keeps a copy in `~/logs/block_delay` and refreshes it weekly. Blocks it cannot name are shown as Unknown and logged with their coinbase text in `unknown_pools.log`. Your own additions go in `MY_POOLS` at the top of get_minerv6.sh.
+- A dated copy of every run is kept in `~/logs/block_delay/history/` for 90 days.
+- If a run fails (node still syncing, node behind, no answer from the node, get_minerv6.sh missing, report not sent), a plain Telegram message says why.
+
+Setup:
+
+1. Create the log folder: `mkdir -p ~/logs/block_delay`
+2. Copy `block_delayv6.sh` and `get_minerv6.sh` to your home folder and run `chmod +x block_delayv6.sh get_minerv6.sh`
+3. Open block_delayv6.sh and replace `YOUR_CHAT_ID` and `YOUR_BOT_TOKEN` (lines 41 and 42) with your own values. The copy in this repository has placeholders only. Never commit your real values.
+4. Test the miner lookup with a recent block your node has validated: `./get_minerv6.sh <block height>`
+5. Test the report: `./block_delayv6.sh 5`
+6. Add a cron job, for example 100 blocks at 06:00: `0 6 * * * /bin/bash /home/umbrel/block_delayv6.sh 100 >> /home/umbrel/logs/block_delay/cron.log 2>&1`
+
+Needs `jq`, `curl`, `bc`, `awk` and `xxd`, access to Docker for the umbrel user (see step 4 under Installation), and internet access to Telegram and to raw.githubusercontent.com (for the pool list).
+
+What was and was not tested:
+
+- Tested live on Bitcoin Core 32.1.0 (Umbrel Bitcoin Node app 1.6.1) on a Raspberry Pi 5. The Bitcoin Knots log format is handled in the code but was only tested on simulated log lines, not on a live Knots node.
+- The external time column (`FETCH_EXTERNAL_TIME`) is switched off, so that column is always N/A.
+- Some comments inside the scripts still mention older file names (block_delay.sh, get_miner.sh).
+- The node log starts when the container starts, so the first report after a restart covers fewer blocks than requested.
+
+To check that your copy matches this repository, run the two commands below. The first ignores the two Telegram lines, so it still matches after you have added your own values. Expected: `79c109d35d3929af` for block_delayv6.sh (859 lines) and `a948e718f4060d49` for get_minerv6.sh (96 lines).
+
+```bash
+sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv6.sh | sha256sum | cut -c1-16
+sha256sum get_minerv6.sh | cut -c1-16
+```
 
 ---
 
