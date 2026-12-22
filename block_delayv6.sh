@@ -5,7 +5,7 @@ set -euo pipefail
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 
 # Credit Header
-# Crafted by @chieb_sol vibecoding with @grok
+# Crafted by @chiefb_sol vibecoding with Claude
 # Script to measure Bitcoin block propagation delays and send a Telegram summary - v2 with corrections to error handling, block delays and average calcs
 # v5: Bitcoin Core on Umbrel (Docker). Also reads the Bitcoin Knots log format: set BITCOIN_CONTAINER and RPC_PORT below
 # 14 Dec 2026: lists slow blocks with pool name, labels those whose miner stamp matches the moment the

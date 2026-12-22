@@ -1,7 +1,7 @@
 #!/bin/bash
 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH
 
-# Crafted by @chieb_sol vibecoding with @grok, @chatgpt, @cursorAI and @claude
+# Crafted by @chiefb_sol vibecoding with @chatgpt, @cursorAI and Claude
 # Prints the mining pool name for a block height. Called by block_delayv6.sh. Umbrel (Docker), Bitcoin Core or Knots
 # v5 (21 Dec 2026): pool names come from the list mempool.space maintains (github.com/mempool/mining-pools), so new
 # pools no longer have to be added by hand. A copy is kept locally and refreshed weekly; if a refresh fails, the

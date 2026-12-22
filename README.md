@@ -66,7 +66,7 @@ What was and was not tested:
 - Some comments inside the scripts still mention older file names (block_delay.sh, get_miner.sh).
 - The node log starts when the container starts, so the first report after a restart covers fewer blocks than requested.
 
-To check that your copy matches this repository, run the two commands below. The first ignores the two Telegram lines, so it still matches after you have added your own values. Expected: `79c109d35d3929af` for block_delayv6.sh (859 lines) and `a948e718f4060d49` for get_minerv6.sh (96 lines).
+To check that your copy matches this repository, run the two commands below. The first ignores the two Telegram lines, so it still matches after you have added your own values. Expected: `674d336197c092c5` for block_delayv6.sh (859 lines) and `5bd13504e7ebc5f5` for get_minerv6.sh (96 lines).
 
 ```bash
 sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv6.sh | sha256sum | cut -c1-16
