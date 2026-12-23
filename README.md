@@ -1,6 +1,6 @@
 # block-analysis-tool
 A tool for analysing Bitcoin block propagation delays and miner information. Overview of findings are sent to Telegram with detailed CSV and JSON available. 
-- **Current version (22 Dec 2026): block_delayv6.sh with get_minerv6.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v6" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
+- **Current version (23 Dec 2026): block_delayv7.sh with get_minerv7.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v7" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
 - block_delayv4.sh and get_minerv3.sh are now compatible with Bitcoin Knots v28-1.4. The v4 & 3 are not backwards compatible with previous versions of Bitcoin Knots.
 For previous versions of Bitcoin Knots use block_delayv2.sh and get_miner.sh.
 # Block Analysis Tool 📊
@@ -32,6 +32,34 @@ Keeps a running list in slow_blocks.log
 Stops a failed pool lookup reusing the previous pool's name
 
 My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
+## Block delay script: what's new in v7 (23 Dec 2026)
+
+Files: `block_delayv7.sh` and `get_minerv7.sh`. Keep both in the same folder. The aim is that the Telegram message explains a slow block without logging in to the node.
+
+Each slow block (60 s or more) now has four lines under it:
+
+| Line | Meaning |
+|------|---------|
+| Gap from prev | Time between your node seeing the previous block's header and this one |
+| Stamped after | The miner's timestamp, measured from when your node saw the previous header (negative if stamped before) |
+| Node connect | Time from header arrival to the block becoming the chain tip (`<1s` if the same second) |
+| Pool templates | Number of `getblocktemplate` lines in the Public Pool server log during the gap |
+
+The template count is read from the Public Pool container `public-pool_server_1`. If yours has another name, set `POOL_CONTAINER` near the top of block_delayv7.sh or as an environment variable. It shows `N/A` if the log cannot be read, or if the container was created after the gap began. A line also shows `N/A` if the node log does not hold the time it needs.
+
+A long gap with a normal "Stamped after", a quick connect and a steady run of templates does not point to a fault on your node. The card cannot show when the miner actually found the block, or whether your miners received the new work.
+
+`get_minerv7.sh` works the same as get_minerv6.sh; only two comment lines differ.
+
+Setup: follow the v6 steps below, using the v7 file names. The Telegram placeholders are on lines 44 and 45 of block_delayv7.sh. Never commit your real values.
+
+To check that your copy matches this repository, run the commands below. Expected: `92ff0505b1ff67b2` for block_delayv7.sh (892 lines) and `ef7c469961ac37a9` for get_minerv7.sh (96 lines).
+
+```bash
+sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv7.sh | sha256sum | cut -c1-16
+sha256sum get_minerv7.sh | cut -c1-16
+```
 
 ## Block delay script: what's new in v6 (22 Dec 2026)
 
