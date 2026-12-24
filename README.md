@@ -1,6 +1,6 @@
 # block-analysis-tool
 A tool for analysing Bitcoin block propagation delays and miner information. Overview of findings are sent to Telegram with detailed CSV and JSON available. 
-- **Current version (23 Dec 2026): block_delayv7.sh with get_minerv7.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v7" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
+- **Current version (24 Dec 2026): block_delayv8.sh with get_minerv8.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v8" and "what's new in v7" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
 - block_delayv4.sh and get_minerv3.sh are now compatible with Bitcoin Knots v28-1.4. The v4 & 3 are not backwards compatible with previous versions of Bitcoin Knots.
 For previous versions of Bitcoin Knots use block_delayv2.sh and get_miner.sh.
 # Block Analysis Tool 📊
@@ -32,6 +32,29 @@ Keeps a running list in slow_blocks.log
 Stops a failed pool lookup reusing the previous pool's name
 
 My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
+## Block delay script: what's new in v8 (24 Dec 2026)
+
+Files: `block_delayv8.sh` and `get_minerv8.sh`. Keep both in the same folder. This is a maintenance release: the report and its figures are the same as v7.
+
+- If the data for one block cannot be written, that block is skipped and the report is still sent. The message then shows a `Skipped (error)` line with the count. In v7 this ended the run with an error message and no report.
+- `error.log` no longer gets a copy of the block data on every run. Once it is larger than about 1 MB it is cut to its newest 5,000 lines. To change this, edit `ERROR_LOG_MAX_BYTES` and `ERROR_LOG_KEEP_LINES` near the top of block_delayv8.sh.
+- `Propagation.log`, `Propagation.json` and `Debug.log` are no longer emptied just after being written, which v7 did about every 14 days.
+
+Before the first run: if your `error.log` is already over 1 MB, copy it first if you want to keep the older lines.
+
+Tested: v7 and v8 gave the same message and tables on a simulated node, where the skip and trim steps were also checked. A 100-block run on a Raspberry Pi 5 with Bitcoin Core 32.1 on Umbrel worked. The skip and trim steps have not been seen on a live node.
+
+`get_minerv8.sh` works the same as get_minerv7.sh; only two comment lines differ.
+
+Setup: follow the v6 steps below, using the v8 file names. The Telegram placeholders are on lines 46 and 47 of block_delayv8.sh. Never commit your real values.
+
+To check that your copy matches this repository, run the commands below. Expected: `6dc6869b940bfe5d` for block_delayv8.sh (866 lines) and `cf18a8d70d09696d` for get_minerv8.sh (96 lines).
+
+```bash
+sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv8.sh | sha256sum | cut -c1-16
+sha256sum get_minerv8.sh | cut -c1-16
+```
 
 ## Block delay script: what's new in v7 (23 Dec 2026)
 
