@@ -1,6 +1,6 @@
 # block-analysis-tool
 A tool for analysing Bitcoin block propagation delays and miner information. Overview of findings are sent to Telegram with detailed CSV and JSON available. 
-- **Current version (24 Dec 2026): block_delayv8.sh with get_minerv8.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v8" and "what's new in v7" below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
+- **Current version (26 Dec 2026): block_delayv9.sh with get_minerv9.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v9" and the v8 and v7 sections below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
 - block_delayv4.sh and get_minerv3.sh are now compatible with Bitcoin Knots v28-1.4. The v4 & 3 are not backwards compatible with previous versions of Bitcoin Knots.
 For previous versions of Bitcoin Knots use block_delayv2.sh and get_miner.sh.
 # Block Analysis Tool 📊
@@ -32,6 +32,35 @@ Keeps a running list in slow_blocks.log
 Stops a failed pool lookup reusing the previous pool's name
 
 My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
+## Block delay script: what's new in v9 (26 Dec 2026)
+
+Files: `block_delayv9.sh` and `get_minerv9.sh`. Keep both in the same folder. This version makes the message clearer about miner timestamps. The averages and delay bands are worked out as before.
+
+| On the message | Meaning |
+|------|---------|
+| early stamp | Slow blocks (60 s or more) stamped close to when your node saw the previous block. The delay is then mostly the time taken to find the block |
+| ahead stamp | Blocks stamped later than when your node saw them. They cannot be timed. Called "stamp ahead" before v9 |
+| Slowest raw | The slowest timed block, early stamps included |
+| Slowest adj | The slowest timed block, early stamps left out |
+
+- In the slow block list, `early` replaces `old-stamp` and `near-stamp`. It means stamped from 2 s before to 30 s after your node saw the previous header (the limit was 20 s). `check` marks any other slow block. To change the limits, edit `STAMP_MATCH_SECS` and `NEAR_STAMP_SECS` near the top of block_delayv9.sh.
+- `slow_blocks.log` uses the new labels for new entries. Older entries keep theirs.
+
+"Slowest adj" is a guide, not an exact delivery time. It still relies on the miner's timestamp, and a block that was both stamped early and delivered late is left out of it. That block still shows in "Slowest raw" or in the slow block list.
+
+Tested: v8 and v9 gave the same tables and averages on a simulated node, and the 30 s and 2 s limits were checked there. When this was published it had not yet been run on a live node.
+
+`get_minerv9.sh` works the same as get_minerv8.sh; only two comment lines differ.
+
+Setup: follow the v6 steps below, using the v9 file names. The Telegram placeholders are on lines 48 and 49 of block_delayv9.sh. Never commit your real values.
+
+To check that your copy matches this repository, run the commands below. Expected: `d3abf25d680260a8` for block_delayv9.sh (866 lines) and `173a27252e8345dc` for get_minerv9.sh (96 lines).
+
+```bash
+sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv9.sh | sha256sum | cut -c1-16
+sha256sum get_minerv9.sh | cut -c1-16
+```
 
 ## Block delay script: what's new in v8 (24 Dec 2026)
 
