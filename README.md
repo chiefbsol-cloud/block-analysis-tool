@@ -49,7 +49,7 @@ Files: `block_delayv9.sh` and `get_minerv9.sh`. Keep both in the same folder. Th
 
 "Slowest adj" is a guide, not an exact delivery time. It still relies on the miner's timestamp, and a block that was both stamped early and delivered late is left out of it. That block still shows in "Slowest raw" or in the slow block list.
 
-Tested: v8 and v9 gave the same tables and averages on a simulated node, and the 30 s and 2 s limits were checked there. When this was published it had not yet been run on a live node.
+Tested: v8 and v9 gave the same tables and averages on a simulated node, and the 30 s and 2 s limits were checked there. A 100-block run on a Raspberry Pi 5 with Bitcoin Core 32.1 on Umbrel worked on 26 Dec 2026.
 
 `get_minerv9.sh` works the same as get_minerv8.sh; only two comment lines differ.
 
