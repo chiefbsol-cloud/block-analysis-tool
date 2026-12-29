@@ -1,6 +1,6 @@
 # block-analysis-tool
 A tool for analysing Bitcoin block propagation delays and miner information. Overview of findings are sent to Telegram with detailed CSV and JSON available. 
-- **Current version (26 Dec 2026): block_delayv9.sh with get_minerv9.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v9" and the v8 and v7 sections below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
+- **Current version (29 Dec 2026): block_delayv10.sh with get_minerv10.sh**, written for Bitcoin Core in Umbrel's Bitcoin Node app. See "what's new in v10" and the v9, v8 and v7 sections below. For Bitcoin Knots 28-1.4 the tested route is still v4 with get_minerv3.sh.
 - block_delayv4.sh and get_minerv3.sh are now compatible with Bitcoin Knots v28-1.4. The v4 & 3 are not backwards compatible with previous versions of Bitcoin Knots.
 For previous versions of Bitcoin Knots use block_delayv2.sh and get_miner.sh.
 # Block Analysis Tool 📊
@@ -32,6 +32,36 @@ Keeps a running list in slow_blocks.log
 Stops a failed pool lookup reusing the previous pool's name
 
 My working theory is that some stamps record when work was issued, not when the block was found. I only have two examples, so treat it as a theory.
+
+## Block delay script: what's new in v10 (29 Dec 2026)
+
+Files: `block_delayv10.sh` and `get_minerv10.sh`. Keep both in the same folder.
+
+- **Chain split section.** Sometimes two pools find a block at the same height. If your node's log names both, the message shows the height, the pool whose block won, and whether your node had to switch sides:
+
+```
+🔀 Chain split
+982106 Foundry_USA won
+  Node switched:  after 39m14s
+```
+
+  `no` means your node was on the winning side from the start. `not settled` means the split is at the newest block, so either side can still win.
+- **No false "Slow to connect".** When a node switches sides it steps back one block and logs that block as the tip a second time. v9 read the second line and reported a long wait. v10 uses the first one.
+- The time a node spent on the losing side is left out of "Block accepted".
+- "Top pools" is now "Top 3 Pools".
+
+Tested: v9 and v10 gave the same tables and the same message, apart from the new heading, on simulated logs without a split. Four kinds of split were replayed. A 180-block run on a Raspberry Pi 5 with Bitcoin Core 32.1 on Umbrel showed the real split at block 982106 on 29 Dec 2026.
+
+`get_minerv10.sh` works the same as get_minerv9.sh; only two comment lines differ.
+
+Setup: follow the v6 steps below, using the v10 file names. The Telegram placeholders are on lines 50 and 51 of block_delayv10.sh. Never commit your real values. About 144 blocks arrive a day, so a daily run needs about 180 to avoid gaps.
+
+To check that your copy matches this repository, run the commands below. Expected: `c544f31364892bb8` for block_delayv10.sh (902 lines) and `33a8e83145e0e24d` for get_minerv10.sh (96 lines).
+
+```bash
+sed -E 's/^(TELEGRAM_(CHAT_ID|BOT_TOKEN)=).*/\1/' block_delayv10.sh | sha256sum | cut -c1-16
+sha256sum get_minerv10.sh | cut -c1-16
+```
 
 ## Block delay script: what's new in v9 (26 Dec 2026)
 
